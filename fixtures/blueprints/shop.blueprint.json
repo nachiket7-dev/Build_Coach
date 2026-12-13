@@ -1,0 +1,57 @@
+{
+  "appName": "Corner Shop",
+  "description": "A small online shop where customers browse products and place orders.",
+  "targetUsers": "Neighbourhood shop owners and their customers",
+  "complexity": "Low",
+  "stack": { "framework": "express", "db": "postgres", "auth": "jwt" },
+  "features": {
+    "authentication": ["Customers register and sign in with email and password"],
+    "core": ["Browse products", "Place an order", "See past orders"],
+    "admin": ["Add and edit products"],
+    "optional": ["Order status emails"]
+  },
+  "schema": [
+    {
+      "table": "users",
+      "columns": [
+        { "name": "id", "type": "UUID PRIMARY KEY" },
+        { "name": "email", "type": "VARCHAR(255) UNIQUE NOT NULL" },
+        { "name": "password_hash", "type": "TEXT NOT NULL" },
+        { "name": "created_at", "type": "TIMESTAMP DEFAULT now()" }
+      ]
+    },
+    {
+      "table": "products",
+      "columns": [
+        { "name": "id", "type": "UUID PRIMARY KEY" },
+        { "name": "name", "type": "VARCHAR(200) NOT NULL" },
+        { "name": "price_cents", "type": "INTEGER NOT NULL" },
+        { "name": "stock", "type": "INTEGER DEFAULT 0" }
+      ]
+    },
+    {
+      "table": "orders",
+      "columns": [
+        { "name": "id", "type": "UUID PRIMARY KEY" },
+        { "name": "user_id", "type": "UUID REFERENCES users(id)" },
+        { "name": "total_cents", "type": "INTEGER NOT NULL" },
+        { "name": "created_at", "type": "TIMESTAMP DEFAULT now()" }
+      ]
+    }
+  ],
+  "endpoints": [
+    { "method": "POST", "path": "/api/auth/register", "description": "Create a customer account", "auth": false },
+    { "method": "POST", "path": "/api/auth/login", "description": "Sign in and receive a token", "auth": false },
+    { "method": "GET", "path": "/api/products", "description": "List all products", "auth": false },
+    { "method": "GET", "path": "/api/products/:id", "description": "Show one product", "auth": false },
+    { "method": "POST", "path": "/api/products", "description": "Add a product to the shop", "auth": true },
+    { "method": "GET", "path": "/api/orders", "description": "List the signed-in customer's orders", "auth": true },
+    { "method": "POST", "path": "/api/orders", "description": "Place an order", "auth": true },
+    { "method": "DELETE", "path": "/api/orders/:id", "description": "Cancel an order", "auth": true }
+  ],
+  "screens": [
+    { "name": "Product list", "icon": "store", "components": "Product grid, search box, add to cart button" },
+    { "name": "Checkout", "icon": "cart", "components": "Cart summary, place order button" },
+    { "name": "My orders", "icon": "receipt", "components": "Order table with status" }
+  ]
+}

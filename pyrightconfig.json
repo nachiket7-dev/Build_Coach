@@ -1,0 +1,7 @@
+{
+  "venvPath": ".",
+  "venv": ".venv-ml",
+  "pythonVersion": "3.12",
+  "include": ["ml"],
+  "extraPaths": ["ml/ast_verifier"]
+}

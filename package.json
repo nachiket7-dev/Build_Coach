@@ -1,0 +1,36 @@
+{
+  "name": "build-coach",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Turns a BuildX blueprint into step-by-step prompts, checks what your AI tool built, and explains the result in plain English.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,green \"npm run dev -w @coach/api\" \"npm run dev -w @coach/web\"",
+    "build": "npm run build -w @coach/shared && npm run build -w @coach/blueprint && npm run build -w @coach/checker && npm run build -w @coach/ml && npm run build -w @coach/prompts && npm run build -w @coach/llm && npm run build -w @coach/cli && npm run build -w @coach/api && npm run build -w @coach/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "fixtures:zip": "tsx scripts/make-fixture-zips.ts",
+    "eval:checker": "tsx scripts/eval-checker.ts",
+    "ml:export-outcomes": "tsx scripts/export-dpo-outcomes.ts",
+    "ml:dpo:data": ".venv-ml/bin/python ml/dpo_coach/generate_synthetic_trajectories.py && .venv-ml/bin/python ml/dpo_coach/build_dpo_pairs.py && .venv-ml/bin/python ml/dpo_coach/eval_dpo.py",
+    "check": "npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^22.10.0",
+    "concurrently": "^9.1.0",
+    "fflate": "^0.8.3",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^8.3.8",
+    "vitest": "^5.1.0"
+  }
+}

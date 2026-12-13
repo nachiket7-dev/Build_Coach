@@ -1,0 +1,8 @@
+FROM ghcr.io/ggerganov/llama.cpp:server
+
+# Zero-GPU fallback inference server for Qwen2.5-Coder-1.5B Q4_K_M GGUF (~1 GB RAM).
+# Mount or bake your GGUF file at /models/coach-1.5b.Q4_K_M.gguf
+EXPOSE 8080
+
+ENTRYPOINT ["/app/llama-server"]
+CMD ["-m", "/models/coach-1.5b.Q4_K_M.gguf", "--host", "0.0.0.0", "--port", "8080", "-c", "2048"]

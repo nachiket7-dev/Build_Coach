@@ -1,0 +1,105 @@
+import json
+from pathlib import Path
+import time
+import torch
+import torch.nn as nn
+from torch.utils.data import Dataset, DataLoader
+from model import AstTransformerVerifier
+
+
+class JsonlAstDataset(Dataset):
+    def __init__(self, path: Path):
+        self.rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+    def __len__(self):
+        return len(self.rows)
+
+    def __getitem__(self, idx):
+        r = self.rows[idx]
+        return (
+            torch.tensor(r["tokenIds"], dtype=torch.long),
+            torch.tensor(r["depthIds"], dtype=torch.long),
+            torch.tensor(r["implQuality"], dtype=torch.long),
+            torch.tensor(r["authStrength"], dtype=torch.long),
+            torch.tensor(r["crudIntent"], dtype=torch.long),
+        )
+
+
+def pick_device() -> torch.device:
+    if torch.backends.mps.is_available():
+        return torch.device("mps")
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("cpu")
+
+
+def evaluate(model: nn.Module, loader: DataLoader, device: torch.device):
+    model.eval()
+    correct = [0, 0, 0]
+    total = 0
+    loss_sum = 0.0
+    ce = nn.CrossEntropyLoss()
+    with torch.no_grad():
+        for tok, dep, y_impl, y_auth, y_crud in loader:
+            tok, dep = tok.to(device), dep.to(device)
+            y_impl, y_auth, y_crud = y_impl.to(device), y_auth.to(device), y_crud.to(device)
+            l_impl, l_auth, l_crud = model(tok, dep)
+            loss = ce(l_impl, y_impl) + ce(l_auth, y_auth) + ce(l_crud, y_crud)
+            loss_sum += float(loss.item()) * tok.size(0)
+            correct[0] += int((l_impl.argmax(-1) == y_impl).sum().item())
+            correct[1] += int((l_auth.argmax(-1) == y_auth).sum().item())
+            correct[2] += int((l_crud.argmax(-1) == y_crud).sum().item())
+            total += tok.size(0)
+    return loss_sum / max(total, 1), [c / max(total, 1) for c in correct]
+
+
+def main():
+    root = Path(__file__).resolve().parents[2]
+    vocab = json.loads((root / "ml" / "artifacts" / "ast_vocab.json").read_text())
+    train_ds = JsonlAstDataset(root / "ml" / "data" / "ast_train.jsonl")
+    val_ds = JsonlAstDataset(root / "ml" / "data" / "ast_val.jsonl")
+
+    train_loader = DataLoader(train_ds, batch_size=64, shuffle=True)
+    val_loader = DataLoader(val_ds, batch_size=128)
+
+    device = pick_device()
+    model = AstTransformerVerifier(vocab_size=len(vocab)).to(device)
+    params = sum(p.numel() for p in model.parameters())
+    print(f"Training AstTransformerVerifier ({params:,} params) on {device}, train={len(train_ds)}, val={len(val_ds)}")
+
+    opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.01)
+    ce = nn.CrossEntropyLoss()
+    best_acc = 0.0
+    out_ckpt = root / "ml" / "artifacts" / "ast-verifier.pt"
+
+    for epoch in range(1, 9):
+        t0 = time.time()
+        model.train()
+        total_loss = 0.0
+        for tok, dep, y_impl, y_auth, y_crud in train_loader:
+            tok, dep = tok.to(device), dep.to(device)
+            y_impl, y_auth, y_crud = y_impl.to(device), y_auth.to(device), y_crud.to(device)
+            opt.zero_grad()
+            l_impl, l_auth, l_crud = model(tok, dep)
+            loss = ce(l_impl, y_impl) + ce(l_auth, y_auth) + ce(l_crud, y_crud)
+            loss.backward()
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            opt.step()
+            total_loss += float(loss.item()) * tok.size(0)
+
+        val_loss, val_accs = evaluate(model, val_loader, device)
+        mean_acc = sum(val_accs) / 3.0
+        print(
+            f"Epoch {epoch:02d} ({time.time() - t0:.1f}s) | "
+            f"train_loss={total_loss / len(train_ds):.4f} | val_loss={val_loss:.4f} | "
+            f"impl={val_accs[0]:.3f} auth={val_accs[1]:.3f} crud={val_accs[2]:.3f}"
+        )
+        if mean_acc >= best_acc:
+            best_acc = mean_acc
+            torch.save({"model": model.state_dict(), "vocab_size": len(vocab)}, out_ckpt)
+
+    print(f"Saved best checkpoint (mean_acc={best_acc:.4f}) to {out_ckpt}")
+
+
+if __name__ == "__main__":
+    main()

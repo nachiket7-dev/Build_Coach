@@ -1,0 +1,31 @@
+services:
+  build-coach:
+    build: .
+    ports:
+      - "8787:8787"
+    environment:
+      - PORT=8787
+      - HOST=0.0.0.0
+      - DATABASE_FILE=/data/coach.db
+      - STATIC_DIR=/app/apps/web/dist
+      - CORS_ORIGIN=http://localhost:8787
+      - LLM_PROVIDER=${LLM_PROVIDER:-none}
+      - LLM_BASE_URL=${LLM_BASE_URL:-}
+      - LLM_FALLBACK_URL=${LLM_FALLBACK_URL:-http://llm-cpu:8080/v1}
+      - LLM_API_KEY=${LLM_API_KEY:-local}
+      - LLM_MODEL=${LLM_MODEL:-}
+    volumes:
+      - coach-data:/data
+
+  llm-cpu:
+    profiles: ["local-llm"]
+    build:
+      context: .
+      dockerfile: Dockerfile.llm
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./ml/artifacts:/models:ro
+
+volumes:
+  coach-data:

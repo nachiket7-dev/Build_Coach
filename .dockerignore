@@ -1,0 +1,12 @@
+node_modules
+.git
+.venv-ml
+data
+test-results
+playwright-report
+ml/data
+ml/artifacts/ast-verifier.onnx
+ml/artifacts/ast-verifier.pt
+.hallmark
+*.log
+.env

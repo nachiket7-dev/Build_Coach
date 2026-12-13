@@ -1,0 +1,27 @@
+{
+  "name": "@coach/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "build-coach": "./dist/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "development": "./src/index.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node -e \"import('esbuild').then(e => e.build({ entryPoints: ['src/index.ts'], bundle: true, platform: 'node', format: 'esm', outfile: 'dist/cli.mjs', external: ['ts-morph', 'pgsql-ast-parser', 'fflate', 'zod'] }))\"",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@coach/blueprint": "*",
+    "@coach/checker": "*",
+    "@coach/prompts": "*",
+    "@coach/shared": "*",
+    "fflate": "^0.8.3"
+  }
+}

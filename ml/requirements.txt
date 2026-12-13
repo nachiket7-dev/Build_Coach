@@ -1,0 +1,9 @@
+torch>=2.6
+onnx>=1.17
+onnxscript>=0.2
+onnxruntime>=1.21
+numpy>=2.0
+mlx>=0.24
+mlx-lm>=0.22
+huggingface_hub>=0.28
+modal>=0.73

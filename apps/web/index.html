@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Build Coach — Blueprint Verification Instrument</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="description" content="Verify AI-generated codebases against an app blueprint with deterministic AST parsing, local ONNX neural scoring, and targeted repair prompts." />
+    <script>
+      (() => {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var q = params.get('theme');
+          var stored = null;
+          try {
+            stored = localStorage.getItem('build-coach:theme');
+          } catch (_) {}
+          var hasBuildx = params.has('buildxId') || params.has('buildxUrl');
+          var theme =
+            q === 'night' || q === 'day'
+              ? q
+              : stored === 'night' || stored === 'day'
+                ? stored
+                : stored === null && hasBuildx
+                  ? 'night'
+                  : 'day';
+          document.documentElement.dataset.theme = theme;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'day';
+        }
+      })();
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;700&family=Familjen+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+    <noscript>Build Coach needs JavaScript to run.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

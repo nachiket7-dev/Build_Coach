@@ -18,7 +18,7 @@
     "test:watch": "vitest",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "fixtures:zip": "tsx scripts/make-fixture-zips.ts",
-    "eval:checker": "tsx scripts/eval-checker.ts",
+    "eval:checker": "tsx --conditions=development scripts/eval-checker.ts",
     "ml:export-outcomes": "tsx scripts/export-dpo-outcomes.ts",
     "ml:dpo:data": ".venv-ml/bin/python ml/dpo_coach/generate_synthetic_trajectories.py && .venv-ml/bin/python ml/dpo_coach/build_dpo_pairs.py && .venv-ml/bin/python ml/dpo_coach/eval_dpo.py",
     "check": "npm run typecheck && npm test"

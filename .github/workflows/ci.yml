@@ -17,8 +17,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
+      - run: npm run build
       - run: npm run check
       - run: npm run eval:checker
-      - run: npm run build
       - if: matrix.node == 22
         run: npx playwright install --with-deps chromium && npx playwright test

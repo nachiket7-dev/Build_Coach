@@ -85,7 +85,9 @@ ML_EMBED_MODE=lexical
 
 *Set Health Check Path to `/api/health`. `PORT`, `HOST`, `STATIC_DIR`, and `TRUST_PROXY` are configured automatically by [Dockerfile](Dockerfile).*
 
-### Optional R&D Path: Self-Hosted Qwen 2.5 Coder 7B & DPO Flywheel (Google Colab / Modal L4 + Mac Failover)
+### Roadmap / Optional R&D Path: Self-Hosted Qwen 2.5 Coder 7B & DPO Flywheel
+
+> **Current status:** Not yet hosted in production. The live deployment runs **Gemini 4 Hydrogen** (`LLM_PROVIDER=gemini`) alongside the self-trained **`10.8M` INT8 ONNX AST Transformer** and contextual bandit. The scripts and notebook below are ready for future self-hosted `coach-7b` deployment on serverless GPUs (Google Colab / Modal L4) or local Apple Silicon failover.
 
 #### Option A — Google Colab (`Google AI Pro` 200 CCUs/mo L4/A100 or Free T4, Zero Card Setup)
 

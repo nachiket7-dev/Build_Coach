@@ -1,11 +1,11 @@
 # Build Coach
 
-**Build Coach** turns a [BuildX](https://github.com/nachiket7-dev/BuildX) application blueprint into ordered verification steps, inspects what AI coding agents (Cursor, Claude Code, Lovable, Bolt) built using **deterministic AST analysis**, a custom **10.76M-parameter ONNX AST Transformer**, and a **Thompson Sampling contextual prompt bandit**, then generates targeted follow-up prompts without ever executing uploaded code.
+**Build Coach** turns a [BuildX](https://github.com/nachiket7-dev/BuildX) application blueprint into ordered verification steps, inspects what AI coding agents (Cursor, Claude Code, Lovable, Bolt) built using **deterministic AST analysis**, a custom **10.8M-parameter ONNX AST Transformer**, and a **Thompson Sampling contextual prompt bandit**, then generates targeted follow-up prompts without ever executing uploaded code.
 
 ```text
 blueprint.json ──> DAG steps ──> copy prompt ──> (AI edits code) ──> memory-only ZIP / Folder / GitHub check
        ▲                                                                        │
-       └── adaptive repair prompt (Bandit + AST RAG + optional Qwen 2.5) <──────┴── AST + ONNX 10.8M report
+       └── adaptive repair prompt (Bandit + AST RAG + optional LLM) <───────────┴── AST + ONNX 10.8M report
 ```
 
 ---
@@ -13,10 +13,10 @@ blueprint.json ──> DAG steps ──> copy prompt ──> (AI edits code) ─
 ## Core Capabilities
 
 - **Multi-Stack Deterministic AST Verifier (`@coach/checker`):** Parses Express, Fastify, and Next.js App Router handlers (`ts-morph`), follows ES/CommonJS routers and `tsconfig.json` path aliases, and verifies PostgreSQL SQL (`pgsql-ast-parser`), Prisma, Drizzle, and Mongoose schemas plus JWT/session auth guards.
-- **Custom 10.76M AST Transformer (`@coach/ml`, `ml/artifacts/ast-verifier.int8.onnx`):** Trained from scratch to linearize handler AST structures and score implementation quality (`real_implementation` vs `stub_or_mock`), auth strength, and CRUD intent alongside MiniLM semantic feature traceability (`featureTraces`).
+- **Custom 10.8M AST Transformer (`@coach/ml`, `ml/artifacts/ast-verifier.int8.onnx`):** Trained from scratch to linearize handler AST structures and score implementation quality (`real_implementation` vs `stub_or_mock`), auth strength, and CRUD intent alongside MiniLM semantic feature traceability (`featureTraces`).
 - **Self-Learning Prompt Engine (`@coach/prompts`):** Ranks build steps into a dependency DAG (`dag-view.tsx`), injects relevant code chunks (`retrieveTaskContext`), adapts follow-up prompt strategies per criterion via a **blended global + per-project Thompson Sampling bandit**, and tracks anonymized `repair_outcomes` for offline DPO training.
-- **Optional LLM Coaching Layer (`@coach/llm`):** Supports OpenAI-compatible endpoints (`Qwen/Qwen2.5-Coder` via Modal vLLM, local `mlx_lm.server`, or GGUF `llama.cpp`), Anthropic, and Gemini for plain-English handler judgments and blocked-step triage—with full deterministic fallback when `LLM_PROVIDER=none`.
-- **Tactile Hardware UI (`apps/web`):** React 18 + Tailwind v4 + `motion` interface with switchable **Daylight Aluminum (`day`)** and **Night Gunmetal (`night`)** finishes, `HardwareTabs` (`Build Plan`, `Check History` oscilloscope sparkline, `CLI & CI`, `Settings`), unified `VerifyTray`, Logic Probe code inspector, resizable desktop split workbench (`react-resizable-panels`), and `⌘K` Command Palette.
+- **Optional LLM Coaching Layer (`@coach/llm`):** Native **Gemini API (`gemini-4-hydrogen`)** for production plus OpenAI-compatible endpoints (`Qwen/Qwen2.5-Coder` via Google Colab, Modal vLLM, local `mlx_lm.server`, or GGUF `llama.cpp`) and Anthropic for plain-English handler judgments and blocked-step triage—with full deterministic fallback when `LLM_PROVIDER=none`.
+- **Tactile Hardware UI (`apps/web`):** React 18 + Tailwind v4 + `motion` interface with switchable **Daylight Aluminum (`day`)** and **Night Gunmetal (`night`)** finishes, a three-tier **Signature Hardware Loader** (3×3 OLED `MatrixLedSpinner`, staged boot calibration preloader, and Signal-Bay `CH-0N` skeletons), `HardwareTabs` (`Build Plan`, `Check History` oscilloscope sparkline, `CLI & CI`, `Settings`), unified `VerifyTray`, Logic Probe code inspector, resizable desktop split workbench (`react-resizable-panels`), and `⌘K` Command Palette.
 - **Privacy & Security Guarantees:** Zero-signup **128-bit secret workspace URLs** (`/p/<32-hex>`), strict memory-only archive parsing (rejects symlinks, path traversal, ZIP bombs, and `.env`/private keys before reading), and zero code execution.
 
 ---
@@ -67,9 +67,25 @@ npx playwright test     # End-to-end browser verification (uses isolated port 87
 docker compose up --build
 ```
 
-The production [Dockerfile](file:///Users/nachiketamlekar7/Downloads/build-coach/Dockerfile) uses `node:22-bookworm-slim` (`glibc` compatible with `onnxruntime-node`), bundles `ml/artifacts/ast-verifier.int8.onnx` (`11.16 MB`), serves the built frontend on port `8787`, and enables reverse-proxy IP rate limiting (`TRUST_PROXY=on`). Set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` (see [.env.example](file:///Users/nachiketamlekar7/Downloads/build-coach/.env.example)) for managed Turso / LibSQL persistence.
+The production [Dockerfile](Dockerfile) uses `node:22-bookworm-slim` (`glibc` compatible with `onnxruntime-node`), bundles `ml/artifacts/ast-verifier.int8.onnx` (`11.2 MB`), serves the built frontend on port `8787`, and enables reverse-proxy IP rate limiting (`TRUST_PROXY=on`). Set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` (see [.env.example](.env.example)) for managed Turso / LibSQL persistence.
 
-### Activating Qwen 2.5 Coder 7B & Cloud DPO Flywheel (Google Colab / Modal L4 + Mac Failover)
+### Production Setup (Render Free Docker + Turso + Gemini API)
+
+Deploy the single container from [Dockerfile](Dockerfile) on **Render** with a free **Turso / LibSQL** database and a **Google AI Studio** API key:
+
+```env
+LLM_PROVIDER=gemini
+LLM_API_KEY=<your-google-ai-studio-key>
+LLM_MODEL=gemini-4-hydrogen
+DATABASE_URL=libsql://<your-db>.turso.io
+DATABASE_AUTH_TOKEN=<your-turso-token>
+CORS_ORIGIN=https://<your-app>.onrender.com
+ML_EMBED_MODE=lexical
+```
+
+*Set Health Check Path to `/api/health`. `PORT`, `HOST`, `STATIC_DIR`, and `TRUST_PROXY` are configured automatically by [Dockerfile](Dockerfile).*
+
+### Optional R&D Path: Self-Hosted Qwen 2.5 Coder 7B & DPO Flywheel (Google Colab / Modal L4 + Mac Failover)
 
 #### Option A — Google Colab (`Google AI Pro` 200 CCUs/mo L4/A100 or Free T4, Zero Card Setup)
 
@@ -108,4 +124,4 @@ The production [Dockerfile](file:///Users/nachiketamlekar7/Downloads/build-coach
 
 ## License
 
-Released under the [MIT License](file:///Users/nachiketamlekar7/Downloads/build-coach/LICENSE).
+Released under the [MIT License](LICENSE).

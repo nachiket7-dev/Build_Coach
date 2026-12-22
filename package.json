@@ -19,8 +19,11 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "fixtures:zip": "tsx scripts/make-fixture-zips.ts",
     "eval:checker": "tsx --conditions=development scripts/eval-checker.ts",
+    "llm:local-7b": "bash scripts/start-local-7b.sh",
+    "llm:use-url": "node scripts/set-llm-url.mjs",
     "ml:export-outcomes": "tsx scripts/export-dpo-outcomes.ts",
     "ml:dpo:data": ".venv-ml/bin/python ml/dpo_coach/generate_synthetic_trajectories.py && .venv-ml/bin/python ml/dpo_coach/build_dpo_pairs.py && .venv-ml/bin/python ml/dpo_coach/eval_dpo.py",
+    "ml:dpo:modal": ".venv-ml/bin/modal run ml/dpo_coach/train_dpo_modal.py",
     "check": "npm run typecheck && npm test"
   },
   "devDependencies": {

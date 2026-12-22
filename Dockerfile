@@ -6,6 +6,7 @@ COPY packages/blueprint/package.json packages/blueprint/
 COPY packages/checker/package.json packages/checker/
 COPY packages/cli/package.json packages/cli/
 COPY packages/llm/package.json packages/llm/
+COPY packages/ml/package.json packages/ml/
 COPY packages/prompts/package.json packages/prompts/
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
@@ -24,6 +25,7 @@ COPY packages/blueprint/package.json packages/blueprint/
 COPY packages/checker/package.json packages/checker/
 COPY packages/cli/package.json packages/cli/
 COPY packages/llm/package.json packages/llm/
+COPY packages/ml/package.json packages/ml/
 COPY packages/prompts/package.json packages/prompts/
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/

@@ -69,15 +69,40 @@ docker compose up --build
 
 The production [Dockerfile](file:///Users/nachiketamlekar7/Downloads/build-coach/Dockerfile) uses `node:22-bookworm-slim` (`glibc` compatible with `onnxruntime-node`), bundles `ml/artifacts/ast-verifier.int8.onnx` (`11.16 MB`), serves the built frontend on port `8787`, and enables reverse-proxy IP rate limiting (`TRUST_PROXY=on`). Set `DATABASE_URL` and `DATABASE_AUTH_TOKEN` (see [.env.example](file:///Users/nachiketamlekar7/Downloads/build-coach/.env.example)) for managed Turso / LibSQL persistence.
 
-### Activating Qwen 2.5 Coder & Offline DPO Flywheel
+### Activating Qwen 2.5 Coder 7B & Cloud DPO Flywheel (Google Colab / Modal L4 + Mac Failover)
 
-- **Live Qwen 2.5-Coder-7B (Modal Serverless GPU):**
-  Deploy [ml/deploy/modal_vllm.py](file:///Users/nachiketamlekar7/Downloads/build-coach/ml/deploy/modal_vllm.py), then configure `apps/api/.env` with `LLM_PROVIDER=openai`, `LLM_BASE_URL=<modal-url>/v1`, `LLM_API_KEY=<token>`, and `LLM_MODEL=Qwen/Qwen2.5-Coder-7B-Instruct-AWQ`.
-- **Self-Learning DPO Flywheel:**
-  ```bash
-  npm run ml:export-outcomes   # Exports anonymized score-improving outcomes (no user source code)
-  npm run ml:dpo:data          # Generates 400+ synthetic + empirical DPO pairs & runs eval_dpo.py
-  ```
+#### Option A — Google Colab (`Google AI Pro` 200 CCUs/mo L4/A100 or Free T4, Zero Card Setup)
+
+1. Generate your local DPO training dataset (one time on your Mac):
+   ```bash
+   npm run ml:dpo:data
+   ```
+2. Open [ml/colab/Build_Coach_Colab_7B.ipynb](ml/colab/Build_Coach_Colab_7B.ipynb) in [Google Colab](https://colab.research.google.com) (**Runtime → Change runtime type → L4 GPU** recommended on Google AI Pro, or **T4 GPU**):
+   - **First run only (optional DPO fine-tuning):** Run **Step 1 → Step 2** (upload `ml/data/dpo_pairs.jsonl` once; cached on Google Drive) → **Step 3** (`coach-7b` QLoRA DPO saved to Drive), then click **Runtime → Restart session**.
+   - **Every live session (~90 sec):** Run **Step 1 → Step 4** to launch `vLLM` + a free Cloudflare HTTPS tunnel (serves `coach-7b` if trained, or `Qwen/Qwen2.5-Coder-7B-Instruct-AWQ` right away).
+3. Sync `apps/api/.env` with the single command printed by Step 4:
+   ```bash
+   npm run llm:use-url -- https://<tunnel>.trycloudflare.com/v1 coach-7b --api-key "<token>"
+   ```
+
+#### Option B — Modal Serverless L4 (`$30/month` Starter credits, scales to zero)
+
+1. **One-Time Modal Setup & CPU Weight Cache:**
+   ```bash
+   .venv-ml/bin/modal setup
+   .venv-ml/bin/modal secret create build-coach-llm MODAL_LLM_TOKEN=<your-secret>
+   .venv-ml/bin/modal run ml/deploy/modal_vllm.py::download_weights
+   .venv-ml/bin/modal deploy ml/deploy/modal_vllm.py
+   ```
+2. **Optional Cloud QLoRA DPO Fine-Tuning on Modal L4 (~15–20 min):**
+   ```bash
+   npm run ml:export-outcomes   # Exports anonymized score-improving outcomes (no user source code)
+   npm run ml:dpo:data          # Generates repair, semantic audit & blueprint DPO pairs + runs eval_dpo.py
+   npm run ml:dpo:modal         # Trains coach-7b PEFT adapter onto Modal Volume
+   .venv-ml/bin/modal deploy ml/deploy/modal_vllm.py
+   ```
+3. **Wire `apps/api/.env` + Optional Local Apple Silicon 7B Failover (`18 GB` M3 Pro):**
+   Configure `LLM_PROVIDER=openai`, `LLM_BASE_URL=<modal-url>/v1`, `LLM_API_KEY=<MODAL_LLM_TOKEN>`, and `LLM_MODEL=Qwen/Qwen2.5-Coder-7B-Instruct-AWQ` (or `coach-7b` after DPO). For offline fallback on Mac, run `npm run llm:local-7b` alongside `LLM_FALLBACK_URL=http://127.0.0.1:8080/v1` and `LLM_FALLBACK_MODEL=mlx-community/Qwen2.5-Coder-7B-Instruct-4bit`.
 
 ---
 

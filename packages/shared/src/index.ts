@@ -230,6 +230,7 @@ export interface HealthDTO {
   ok: true;
   engines: {
     llmProvider: string;
+    llmModel?: string;
     hasLlm: boolean;
     onnxAstVerifier: boolean;
   };

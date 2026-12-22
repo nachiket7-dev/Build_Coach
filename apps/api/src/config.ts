@@ -83,6 +83,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       provider: (['openai', 'gemini', 'anthropic'].includes(env.LLM_PROVIDER ?? '') ? env.LLM_PROVIDER : 'none') as LlmProviderKind,
       apiKey: env.LLM_API_KEY || undefined,
       model: env.LLM_MODEL || undefined,
+      fallbackModel: env.LLM_FALLBACK_MODEL || undefined,
       baseUrl: env.LLM_BASE_URL || undefined,
       fallbackBaseUrl: env.LLM_FALLBACK_URL || undefined,
       timeoutMs: num(env.LLM_TIMEOUT_MS, 25_000),

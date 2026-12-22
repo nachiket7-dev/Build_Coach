@@ -119,6 +119,239 @@ def generate_pairs() -> list[dict]:
                     "rejected": rejected,
                 })
 
+    # 4. Semantic code audit pairs matching verifySemanticLogic strict JSON schema
+    audit_cases = [
+        (
+            "POST",
+            "/api/orders",
+            True,
+            "router.post('/api/orders', (_req, res) => res.json({ id: 'mock-1', status: 'ok' }));",
+            "stub_or_mock",
+            ["stub_or_mock", "weak_auth_guard"],
+            "POST /api/orders returns hardcoded placeholder JSON instead of verifying the user and saving a row.",
+            "Validate the request payload, attach your auth middleware, and insert the order into PostgreSQL before returning HTTP 201.",
+            "{\"verdict\":\"implemented\",\"securityFlags\":[],\"plainExplanation\":\"The endpoint handles requests and responds cleanly.\"}",
+        ),
+        (
+            "POST",
+            "/api/auth/register",
+            False,
+            "app.post('/api/auth/register', async (req, reply) => db.users.create({ data: { email: req.body.email, password: req.body.password } }));",
+            "logic_gap",
+            ["plaintext_password_risk"],
+            "POST /api/auth/register creates the user record without hashing the submitted password first.",
+            "Hash the password with bcrypt or argon2 before saving password_hash, and omit the hash from the API response.",
+            "Here is my review:\n```json\n{\"verdict\":\"implemented\",\"securityFlags\":[]}\n```\nLooks ready for production.",
+        ),
+        (
+            "DELETE",
+            "/api/invoices/:id",
+            True,
+            "export async function DELETE(req: Request, { params }: { params: { id: string } }) { await prisma.invoice.delete({ where: { id: params.id } }); return Response.json({ deleted: true }); }",
+            "logic_gap",
+            ["weak_auth_guard", "missing_ownership_check"],
+            "DELETE /api/invoices/:id deletes records without checking a signed-in user session or verifying invoice ownership.",
+            "Require an authenticated session and scope the Prisma delete where-clause by both id and owner userId.",
+            "{\"verdict\":\"stub_or_mock\",\"securityFlags\":[],\"plainExplanation\":\"Deletes an invoice.\"}",
+        ),
+        (
+            "GET",
+            "/api/tasks",
+            True,
+            "router.get('/api/tasks', requireAuth, async (req, res) => { const rows = await db.select().from(tasks).where(eq(tasks.userId, req.user.id)); return res.json(rows); });",
+            "implemented",
+            [],
+            "GET /api/tasks authenticates the user with requireAuth and returns persisted tasks scoped to req.user.id.",
+            None,
+            "{\"verdict\":\"stub_or_mock\",\"securityFlags\":[\"stub_or_mock\"],\"plainExplanation\":\"This returns fake empty arrays.\"}",
+        ),
+        (
+            "PATCH",
+            "/api/products/:id",
+            True,
+            "fastify.patch('/api/products/:id', { preHandler: [requireAuth] }, async (req, reply) => { return { updated: true }; });",
+            "stub_or_mock",
+            ["stub_or_mock"],
+            "PATCH /api/products/:id checks authentication but returns a hardcoded object instead of updating the database record.",
+            "Apply the validated price/stock fields to the products table for the matching product id and return the updated row.",
+            "{\"verdict\":\"implemented\",\"securityFlags\":[],\"plainExplanation\":\"Updates the product correctly.\"}",
+        ),
+    ]
+
+    for fw, route_dir in FRAMEWORKS:
+        for method, path, needs_auth, code, verdict, flags, explanation, fix_hint, bad_json in audit_cases:
+            for stack_db in ("postgres", "supabase"):
+                prompt = (
+                    "Neuro-symbolic code audit — respond with strict JSON only: "
+                    "{\"verdict\":\"implemented\"|\"stub_or_mock\"|\"logic_gap\",\"securityFlags\":string[],\"plainExplanation\":\"1 sentence\",\"fixHint\"?:string}. "
+                    + json.dumps({
+                        "framework": fw,
+                        "db": stack_db,
+                        "routeDir": route_dir,
+                        "endpoint": {"method": method, "path": path, "auth": needs_auth},
+                        "handlerCode": code,
+                    })
+                )
+                chosen_obj: dict = {
+                    "verdict": verdict,
+                    "securityFlags": flags,
+                    "plainExplanation": explanation,
+                }
+                if fix_hint:
+                    chosen_obj["fixHint"] = fix_hint
+                pairs.append({
+                    "stack": f"{fw}+{stack_db}",
+                    "criterion_kind": "semantic_audit",
+                    "prompt": prompt,
+                    "chosen": json.dumps(chosen_obj),
+                    "rejected": bad_json,
+                })
+
+    # 5. Blueprint-from-idea strict JSON schema pairs matching generateBlueprintFromIdea
+    blueprint_ideas = [
+        (
+            "Habit Pulse",
+            "Track daily habits, streaks, and completion logs.",
+            "People building daily routines",
+            "Medium",
+            "habits",
+            [
+                {"name": "id", "type": "UUID PRIMARY KEY"},
+                {"name": "user_id", "type": "UUID REFERENCES users(id)"},
+                {"name": "title", "type": "VARCHAR(160) NOT NULL"},
+                {"name": "streak_days", "type": "INTEGER DEFAULT 0"},
+            ],
+            "habit_logs",
+            [
+                {"name": "id", "type": "UUID PRIMARY KEY"},
+                {"name": "habit_id", "type": "UUID REFERENCES habits(id)"},
+                {"name": "completed_on", "type": "DATE NOT NULL"},
+            ],
+            "Habit checklist and streak counters",
+        ),
+        (
+            "Clinic Desk",
+            "Manage patient appointments, clinic slots, and visit notes.",
+            "Clinic staff and patients",
+            "High",
+            "appointments",
+            [
+                {"name": "id", "type": "UUID PRIMARY KEY"},
+                {"name": "user_id", "type": "UUID REFERENCES users(id)"},
+                {"name": "starts_at", "type": "TIMESTAMP NOT NULL"},
+                {"name": "status", "type": "VARCHAR(40) DEFAULT 'scheduled'"},
+            ],
+            "visit_notes",
+            [
+                {"name": "id", "type": "UUID PRIMARY KEY"},
+                {"name": "appointment_id", "type": "UUID REFERENCES appointments(id)"},
+                {"name": "summary", "type": "TEXT NOT NULL"},
+            ],
+            "Booking calendar and appointment form",
+        ),
+        (
+            "Ledger Lite",
+            "Send client invoices, record payments, and monitor overdue balances.",
+            "Freelancers and small studios",
+            "Medium",
+            "invoices",
+            [
+                {"name": "id", "type": "UUID PRIMARY KEY"},
+                {"name": "user_id", "type": "UUID REFERENCES users(id)"},
+                {"name": "amount_cents", "type": "INTEGER NOT NULL"},
+                {"name": "status", "type": "VARCHAR(32) DEFAULT 'draft'"},
+            ],
+            "payments",
+            [
+                {"name": "id", "type": "UUID PRIMARY KEY"},
+                {"name": "invoice_id", "type": "UUID REFERENCES invoices(id)"},
+                {"name": "paid_cents", "type": "INTEGER NOT NULL"},
+            ],
+            "Invoice table, status filter, and new invoice drawer",
+        ),
+        (
+            "Pantry Shelf",
+            "Organize household groceries, expiration dates, and weekly meal plans.",
+            "Home cooks and families",
+            "Low",
+            "pantry_items",
+            [
+                {"name": "id", "type": "UUID PRIMARY KEY"},
+                {"name": "user_id", "type": "UUID REFERENCES users(id)"},
+                {"name": "name", "type": "VARCHAR(160) NOT NULL"},
+                {"name": "quantity", "type": "INTEGER DEFAULT 1"},
+            ],
+            "meal_plans",
+            [
+                {"name": "id", "type": "UUID PRIMARY KEY"},
+                {"name": "user_id", "type": "UUID REFERENCES users(id)"},
+                {"name": "planned_for", "type": "DATE NOT NULL"},
+            ],
+            "Pantry inventory list and expiry alert badges",
+        ),
+    ]
+
+    for fw_slug, _, _ in [("express", "js", "e"), ("fastify", "f", "f"), ("next", "n", "n")]:
+        for db_slug in ("postgres", "supabase", "mongo"):
+            for auth_slug in ("jwt", "clerk"):
+                for app_name, desc, users_desc, complexity, t1, cols1, t2, cols2, ui_hint in blueprint_ideas:
+                    prompt = (
+                        "Convert app idea to Build Coach Blueprint strict JSON only. "
+                        + json.dumps({
+                            "idea": desc,
+                            "requestedStack": {"framework": fw_slug, "db": db_slug, "auth": auth_slug},
+                        })
+                    )
+                    blueprint_obj = {
+                        "appName": app_name,
+                        "description": desc,
+                        "targetUsers": users_desc,
+                        "complexity": complexity,
+                        "stack": {"framework": fw_slug, "db": db_slug, "auth": auth_slug},
+                        "features": {
+                            "authentication": [f"Register and sign in users using {auth_slug}"],
+                            "core": [f"Create, view, and update {t1}", f"Track linked {t2} records"],
+                            "admin": [f"Review {t1} activity and status changes"],
+                            "optional": ["Filter and export records"],
+                        },
+                        "schema": [
+                            {
+                                "table": "users",
+                                "columns": [
+                                    {"name": "id", "type": "UUID PRIMARY KEY"},
+                                    {"name": "email", "type": "VARCHAR(255) UNIQUE NOT NULL"},
+                                    {"name": "password_hash", "type": "TEXT NOT NULL"},
+                                ],
+                            },
+                            {"table": t1, "columns": cols1},
+                            {"table": t2, "columns": cols2},
+                        ],
+                        "endpoints": [
+                            {"method": "POST", "path": "/api/auth/register", "description": "Create account", "auth": False},
+                            {"method": "POST", "path": "/api/auth/login", "description": "Sign in", "auth": False},
+                            {"method": "GET", "path": f"/api/{t1}", "description": f"List {t1}", "auth": True},
+                            {"method": "POST", "path": f"/api/{t1}", "description": f"Create {t1} record", "auth": True},
+                            {"method": "PATCH", "path": f"/api/{t1}/:id", "description": f"Update {t1} record", "auth": True},
+                            {"method": "GET", "path": f"/api/{t2}", "description": f"List {t2}", "auth": True},
+                        ],
+                        "screens": [
+                            {"name": "Home", "path": "/", "icon": "home", "components": ui_hint},
+                            {"name": app_name + " Workspace", "path": f"/{t1}", "icon": "layout-dashboard", "components": f"{t1} table and edit modal"},
+                        ],
+                    }
+                    bad_blueprint = (
+                        f"Sure! Here is a rough overview for {app_name}:\n"
+                        f"- Build a frontend and backend for {t1}\n"
+                        f"- Add login\nLet me know if you want SQL!"
+                    )
+                    pairs.append({
+                        "stack": f"{fw_slug}+{db_slug}+{auth_slug}",
+                        "criterion_kind": "blueprint_json",
+                        "prompt": prompt,
+                        "chosen": json.dumps(blueprint_obj),
+                        "rejected": bad_blueprint,
+                    })
+
     return pairs
 
 

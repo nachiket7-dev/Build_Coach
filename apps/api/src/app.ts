@@ -16,7 +16,7 @@ import {
   type Blueprint,
 } from '@coach/blueprint';
 import { inferBlueprintFromFiles } from '@coach/checker';
-import { generateBlueprintFromIdea, triageBlockedStep } from '@coach/llm';
+import { generateBlueprintFromIdea, hasLlmCredentials, probeLlmEndpoint, triageBlockedStep } from '@coach/llm';
 import { buildReport, buildSmokeTests, planTasks, type PlannedTask } from '@coach/prompts';
 import type {
   ApiError,
@@ -315,7 +315,7 @@ export async function createServer(options: {
 
   const notFound = (what: string): ApiError => ({ error: `${what} was not found. It may have been deleted.` });
 
-  // ---- health
+  // ---- health & optional GPU readiness warm-up
   app.get('/api/health', async (): Promise<HealthDTO> => {
     const hasLlm = config.llm.provider !== 'none' || Boolean(config.llm.baseUrl);
     const llmProvider =
@@ -328,11 +328,27 @@ export async function createServer(options: {
       ok: true,
       engines: {
         llmProvider,
+        ...(config.llm.model ? { llmModel: config.llm.model } : {}),
         hasLlm,
         onnxAstVerifier: hasOnnxVerifierModel(),
       },
     };
   });
+
+  app.post(
+    '/api/llm/warm',
+    { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } },
+    async () => {
+      const configured = hasLlmCredentials(config.llm);
+      const reachable = configured ? await probeLlmEndpoint(config.llm, 12_000) : false;
+      return {
+        ok: true as const,
+        configured,
+        reachable,
+        ...(config.llm.model ? { model: config.llm.model } : {}),
+      };
+    },
+  );
 
   // ---- live blueprint validation & planned steps preview
   app.post('/api/blueprint/preview', async (req): Promise<BlueprintPreviewDTO> => {

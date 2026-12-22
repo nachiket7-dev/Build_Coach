@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import type { Server } from '../src/app.js';
 import { loadConfig } from '../src/config.js';
@@ -7,6 +7,7 @@ import { attempt, blueprint, createProject, loadProject, multipart, testServer, 
 
 let server: Server;
 afterEach(async () => {
+  vi.unstubAllGlobals();
   await server?.close();
   server = undefined as unknown as Server;
 });
@@ -825,5 +826,74 @@ describe('Component 4: BuildX import, blueprint generation, ZIP/spec inference, 
     expect(storedText).not.toContain('SENSITIVE_CODE_PAYLOAD');
     expect(storedText).not.toContain('SENSITIVE_DIAGRAM_PAYLOAD');
     expect(stored?.sourceBuildx).toEqual(bp.sourceBuildx);
+  });
+
+  it('exposes llmModel in health, probes readiness via /api/llm/warm, and parses LLM_FALLBACK_MODEL', async () => {
+    const cfg = loadConfig({
+      LLM_PROVIDER: 'openai',
+      LLM_MODEL: 'coach-7b',
+      LLM_FALLBACK_MODEL: 'mlx-community/Qwen2.5-Coder-7B-Instruct-4bit',
+      LLM_BASE_URL: 'https://modal.example.com/v1',
+      LLM_FALLBACK_URL: 'http://127.0.0.1:8080/v1',
+    });
+    expect(cfg.llm.fallbackModel).toBe('mlx-community/Qwen2.5-Coder-7B-Instruct-4bit');
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL) => {
+        if (String(url).endsWith('/models')) {
+          return { ok: true, status: 200, json: async () => ({ data: [] }) };
+        }
+        return { ok: false, status: 500 };
+      }),
+    );
+
+    server = await testServer({ llm: cfg.llm });
+    const health = (await server.app.inject({ url: '/api/health' })).json();
+    expect(health.engines).toMatchObject({
+      hasLlm: true,
+      llmProvider: 'openai',
+      llmModel: 'coach-7b',
+      onnxAstVerifier: true,
+    });
+
+    const warm = await server.app.inject({ method: 'POST', url: '/api/llm/warm' });
+    expect(warm.statusCode).toBe(200);
+    expect(warm.json()).toEqual({
+      ok: true,
+      configured: true,
+      reachable: true,
+      model: 'coach-7b',
+    });
+  });
+
+  it('short-circuits semantic LLM calls across remaining endpoints when the LLM server is unreachable', async () => {
+    let chatCalls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL) => {
+        if (String(url).endsWith('/chat/completions')) {
+          chatCalls++;
+        }
+        return { ok: false, status: 503 };
+      }),
+    );
+
+    server = await testServer({
+      llm: {
+        provider: 'openai',
+        baseUrl: 'http://127.0.0.1:19999/v1',
+        model: 'Qwen/Qwen2.5-Coder-7B-Instruct-AWQ',
+        timeoutMs: 1000,
+      },
+    });
+    const { body } = await createProject(server);
+    const up = await upload(server, body.project.id, zipOf(loadProject('shop-complete')));
+    const done = await attempt(server, up.json().attempt.id);
+
+    expect(done.report.semanticFindings.length).toBeGreaterThan(1);
+    expect(done.report.semanticFindings.every((f: { source: string }) => f.source !== 'llm')).toBe(true);
+    // Only the first endpoint should attempt /chat/completions before the circuit breaker opens.
+    expect(chatCalls).toBe(1);
   });
 });

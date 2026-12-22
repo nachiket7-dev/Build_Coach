@@ -1,4 +1,4 @@
-import { verifySemanticLogic } from '@coach/llm';
+import { hasLlmCredentials, probeLlmEndpoint, verifySemanticLogic } from '@coach/llm';
 import { classifyHandlerAst, traceBlueprintFeatures } from '@coach/ml';
 import { banditBucketKey, buildReport, updateBanditState } from '@coach/prompts';
 import type { FollowUpStrategy } from '@coach/prompts';
@@ -8,6 +8,25 @@ import type { Config } from './config.js';
 import type { BanditArmDelta, ProjectStore } from './store-interface.js';
 import { followUpsFor, loadView } from './view.js';
 import { UploadRejected, readZip } from './zip.js';
+
+/** Maps items through an async callback with a fixed maximum worker concurrency. */
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  const results = new Array<R>(items.length);
+  let cursor = 0;
+  const runWorker = async () => {
+    while (cursor < items.length) {
+      const idx = cursor++;
+      results[idx] = await worker(items[idx]!, idx);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, runWorker));
+  return results;
+}
 
 /**
  * Runs one check: unpack safely, analyse, then write the report and follow-ups.
@@ -19,6 +38,9 @@ export async function processAttempt(
 ): Promise<void> {
   const { store, config, log } = deps;
   try {
+    if (hasLlmCredentials(config.llm)) {
+      void probeLlmEndpoint(config.llm, Math.min(config.llm.timeoutMs ?? 25_000, 15_000));
+    }
     const files = await readZip(args.buffer);
     const [tasks, blueprint, prevDone, project] = await Promise.all([
       store.listTasks(args.projectId),
@@ -123,10 +145,18 @@ export async function processAttempt(
 
     // Pillar 2 + Pillar 3: evaluate found route handlers with ONNX AST-Transformer + neuro-symbolic semantic judge
     const neuralSignals: NeuralHandlerSignalDTO[] = [];
-    const semanticFindings: SemanticFindingDTO[] = [];
     const foundEndpoints = analysis.results.filter(
       (r) => r.status === 'found' && r.criterionId.startsWith('ep:') && r.evidence?.file,
     );
+    const endpointWork: Array<{
+      criterionId: string;
+      epSpec: NonNullable<(typeof blueprint.endpoints)[number]>;
+      file: string;
+      line: number;
+      code: string;
+      signal: NeuralHandlerSignalDTO;
+    }> = [];
+
     for (const r of foundEndpoints) {
       const epSpec = blueprint.endpoints.find((e) => `ep:${e.method} ${e.path}` === r.criterionId);
       if (!epSpec || !r.evidence) continue;
@@ -150,21 +180,40 @@ export async function processAttempt(
         backend: pred.backend,
       };
       neuralSignals.push(signal);
+      endpointWork.push({ criterionId: r.criterionId, epSpec, file: r.evidence.file, line, code, signal });
+    }
 
-      const finding = await verifySemanticLogic(
-        {
-          criterionId: r.criterionId,
-          blueprint,
-          endpoint: epSpec,
-          file: r.evidence.file,
-          line,
-          handlerCode: code,
-          relatedTables: blueprint.schema,
-          onnxSignal: signal,
-        },
-        config.llm,
+    let semanticFindings: SemanticFindingDTO[] = [];
+    if (endpointWork.length > 0) {
+      const verifyOne = (item: (typeof endpointWork)[number], llmCfg: Config['llm']) =>
+        verifySemanticLogic(
+          {
+            criterionId: item.criterionId,
+            blueprint,
+            endpoint: item.epSpec,
+            file: item.file,
+            line: item.line,
+            handlerCode: item.code,
+            relatedTables: blueprint.schema,
+            onnxSignal: item.signal,
+          },
+          llmCfg,
+        );
+
+      const first = await verifyOne(endpointWork[0]!, config.llm);
+      let remainingConfig = config.llm;
+      if (hasLlmCredentials(config.llm) && first.source !== 'llm') {
+        const reachable = await probeLlmEndpoint(config.llm, 2_000);
+        if (!reachable) {
+          // Circuit breaker: skip redundant timeouts on remaining handlers in this attempt.
+          remainingConfig = { ...config.llm, provider: 'none' };
+        }
+      }
+
+      const rest = await mapWithConcurrency(endpointWork.slice(1), 4, (item) =>
+        verifyOne(item, remainingConfig),
       );
-      semanticFindings.push(finding);
+      semanticFindings = [first, ...rest];
     }
     if (neuralSignals.length > 0) report.neuralSignals = neuralSignals;
     if (semanticFindings.length > 0) report.semanticFindings = semanticFindings;

@@ -3,7 +3,9 @@ import { parseBlueprint } from '@coach/blueprint';
 import {
   deterministicBlueprintFromIdea,
   deterministicTriage,
+  extractJsonObject,
   generateBlueprintFromIdea,
+  probeLlmEndpoint,
   triageBlockedStep,
   verifySemanticLogic,
 } from '../src/index.js';
@@ -245,5 +247,111 @@ describe('Idea-to-Blueprint generation', () => {
     );
     expect(httpErrorOut.source).toBe('template');
     expect(parseBlueprint(httpErrorOut.blueprint).ok).toBe(true);
+  });
+
+  it('strips think tags/prose, forwards max_tokens + json response_format, and fails over with fallbackModel', async () => {
+    const wrapped =
+      '<think>Analyzing the route error carefully...</think>\nHere is the JSON:\n```json\n' +
+      '{"diagnosis":"The POST handler returns an empty mock.","nextPrompt":"Save the order in PostgreSQL.","suggestSplit":false}\n```\nHope that helps!';
+    expect(JSON.parse(extractJsonObject(wrapped))).toMatchObject({ suggestSplit: false });
+
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        const url = String(input);
+        const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+        calls.push({ url, body });
+
+        if (url.startsWith('https://modal.example.com/v1/chat')) {
+          return { ok: false, status: 503 };
+        }
+        if (url.startsWith('http://127.0.0.1:8080/v1/chat') && body.response_format) {
+          return { ok: false, status: 400 };
+        }
+        if (url.endsWith('/models')) {
+          return { ok: true, status: 200, json: async () => ({ data: [{ id: 'coach-7b' }] }) };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            choices: [{ message: { content: wrapped } }],
+          }),
+        };
+      }),
+    );
+
+    const out = await triageBlockedStep(
+      {
+        blueprint: bpRes.blueprint,
+        taskTitle: 'Orders',
+        criteria: [],
+        results: [{ criterionId: 'ep:POST /api/orders', status: 'missing', confidence: 'high', detail: 'Not found' }],
+        pastedText: 'router.post stub',
+        profile: 'editor-agent',
+      },
+      {
+        provider: 'openai',
+        baseUrl: 'https://modal.example.com/v1',
+        fallbackBaseUrl: 'http://127.0.0.1:8080/v1',
+        model: 'coach-7b',
+        fallbackModel: 'mlx-community/Qwen2.5-Coder-7B-Instruct-4bit',
+      },
+    );
+
+    expect(out.source).toBe('llm');
+    expect(out.diagnosis).toContain('empty mock');
+    expect(out.nextPrompt).toContain('PostgreSQL');
+    expect(calls[0]!.url).toBe('https://modal.example.com/v1/chat/completions');
+    expect(calls[0]!.body.model).toBe('coach-7b');
+    expect(calls[0]!.body.response_format).toEqual({ type: 'json_object' });
+    expect(calls[1]!.url).toBe('http://127.0.0.1:8080/v1/chat/completions');
+    expect(calls[1]!.body.model).toBe('mlx-community/Qwen2.5-Coder-7B-Instruct-4bit');
+    expect(calls[2]!.body.response_format).toBeUndefined();
+    expect(calls[2]!.body.max_tokens).toBe(900);
+
+    const reachable = await probeLlmEndpoint({
+      provider: 'openai',
+      baseUrl: 'https://modal.example.com/v1',
+    });
+    expect(reachable).toBe(true);
+  });
+
+  it('passes max_tokens=2048 for OpenAI blueprint generation', async () => {
+    let sentBody: Record<string, unknown> | null = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        sentBody = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
+        return { ok: false, status: 500 };
+      }),
+    );
+
+    await generateBlueprintFromIdea(
+      { idea: 'Project tracker for teams' },
+      { provider: 'openai', baseUrl: 'https://modal.example.com/v1', model: 'Qwen/Qwen2.5-Coder-7B-Instruct-AWQ' },
+    );
+    expect(sentBody).not.toBeNull();
+    expect(sentBody!.max_tokens).toBe(2048);
+  });
+
+  it('probes Cloudflare Workers AI accounts via /ai/models/search instead of /ai/v1/models', async () => {
+    let probedUrl = '';
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string | URL) => {
+        probedUrl = String(url);
+        return { ok: true, status: 200, json: async () => ({ success: true }) };
+      }),
+    );
+
+    const ok = await probeLlmEndpoint({
+      provider: 'openai',
+      apiKey: 'cf-token',
+      baseUrl: 'https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1',
+    });
+    expect(ok).toBe(true);
+    expect(probedUrl).toBe('https://api.cloudflare.com/client/v4/accounts/acc123/ai/models/search?per_page=1');
   });
 });

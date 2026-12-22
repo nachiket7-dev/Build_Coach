@@ -675,17 +675,59 @@ export function buildDeterministicBlueprint(idea: string, requestedStack?: Bluep
   return parsed.blueprint;
 }
 
-/** Strips optional markdown code fences (```json ... ```) around an LLM JSON response. */
+/** Strips optional `<think>...</think>` blocks and markdown code fences around an LLM JSON response. */
 export function stripJsonCodeFences(raw: string): string {
-  const trimmed = raw.trim();
-  if (trimmed.startsWith('```')) {
-    return trimmed.replace(/^```(?:[a-zA-Z0-9_-]+)?\s*/i, '').replace(/\s*```$/g, '').trim();
+  const withoutThink = raw.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  if (withoutThink.startsWith('```')) {
+    return withoutThink.replace(/^```(?:[a-zA-Z0-9_-]+)?\s*/i, '').replace(/\s*```$/g, '').trim();
   }
-  const fenced = trimmed.match(/^[^`]*```(?:json)?\s*([\s\S]*?)\s*```[^`]*$/i);
+  const fenced = withoutThink.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (fenced?.[1] !== undefined) {
     return fenced[1].trim();
   }
-  return trimmed;
+  return withoutThink;
+}
+
+/**
+ * Extracts the first outermost balanced JSON object `{...}` from an LLM reply after
+ * removing reasoning tags and code fences. Handles leading/trailing explanations safely.
+ */
+export function extractJsonObject(raw: string): string {
+  const cleaned = stripJsonCodeFences(raw);
+  if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
+    return cleaned;
+  }
+
+  const start = cleaned.indexOf('{');
+  if (start === -1) return cleaned;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let i = start; i < cleaned.length; i++) {
+    const ch = cleaned[i]!;
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+    } else if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return cleaned.slice(start, i + 1);
+      }
+    }
+  }
+  return cleaned;
 }
 
 /**
@@ -694,7 +736,7 @@ export function stripJsonCodeFences(raw: string): string {
  */
 export function parseAndNormalizeLlmBlueprint(raw: string, requestedStack?: BlueprintStackInput): Blueprint | null {
   try {
-    const cleaned = stripJsonCodeFences(raw);
+    const cleaned = extractJsonObject(raw);
     const json = JSON.parse(cleaned) as unknown;
     const parsed = parseBlueprint(json);
     if (!parsed.ok) return null;

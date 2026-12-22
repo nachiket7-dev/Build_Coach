@@ -14,7 +14,7 @@ class AstTransformerVerifier(nn.Module):
     def __init__(
         self,
         vocab_size: int,
-        max_len: int = 192,
+        max_len: int = 256,
         max_depth: int = 16,
         d_model: int = 384,
         nhead: int = 8,
@@ -23,6 +23,8 @@ class AstTransformerVerifier(nn.Module):
         dropout: float = 0.1,
     ):
         super().__init__()
+        self.vocab_size = vocab_size
+        self.max_len = max_len
         self.tok_emb = nn.Embedding(vocab_size, d_model, padding_idx=0)
         self.pos_emb = nn.Embedding(max_len, d_model)
         self.depth_emb = nn.Embedding(max_depth, d_model)

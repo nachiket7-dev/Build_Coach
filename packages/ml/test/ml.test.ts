@@ -82,9 +82,62 @@ describe('@coach/ml cAST chunker + traceability', () => {
         return res.json([]);
       }
     `);
+    expect(real.backend).toBe('onnx');
     expect(real.implQuality).toBe('real_implementation');
     expect(real.authStrength).toBe('verified_token_or_session');
+    expect(real.crudIntent).toBe('create');
+    expect(stub.backend).toBe('onnx');
     expect(stub.implQuality).toBe('stub_or_mock');
     expect(stub.authStrength).toBe('no_auth');
+  });
+
+  it('classifies Next.js, Fastify, realistic mock arrays, weak guards, and update intents via ONNX', async () => {
+    const nextCreate = await classifyHandlerAst(`
+      export async function POST(req: Request) {
+        const { userId } = await auth();
+        if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const body = await req.json();
+        const parsed = schema.safeParse(body);
+        if (!parsed.success) return NextResponse.json({ error: 'Invalid' }, { status: 400 });
+        const created = await prisma.order.create({ data: { userId, totalCents: parsed.data.totalCents } });
+        return NextResponse.json(created, { status: 201 });
+      }
+    `);
+    const fastifyDelete = await classifyHandlerAst(`
+      fastify.delete('/api/invoices/:id', { preHandler: [requireAuth] }, async (request: any, reply: any) => {
+        const [deleted] = await db.delete(invoices).where(eq(invoices.id, request.params.id)).returning();
+        if (!deleted) return reply.code(404).send({ error: 'Not found' });
+        return reply.code(204).send();
+      });
+    `);
+    const realisticStub = await classifyHandlerAst(`
+      async function listOrders(_req: any, res: any) {
+        return res.json([{ id: '1', total_cents: 1200 }]);
+      }
+    `);
+    const weakGuard = await classifyHandlerAst(`
+      async function updateNote(req: any, res: any) {
+        if (!req.headers.authorization) return res.status(401).json({ error: 'No auth' });
+        const updated = await prisma.note.update({ where: { id: req.params.id }, data: req.body });
+        return res.json(updated);
+      }
+    `);
+
+    expect(nextCreate.backend).toBe('onnx');
+    expect(nextCreate.implQuality).toBe('real_implementation');
+    expect(nextCreate.authStrength).toBe('verified_token_or_session');
+    expect(nextCreate.crudIntent).toBe('create');
+
+    expect(fastifyDelete.backend).toBe('onnx');
+    expect(fastifyDelete.implQuality).toBe('real_implementation');
+    expect(fastifyDelete.authStrength).toBe('verified_token_or_session');
+    expect(fastifyDelete.crudIntent).toBe('delete');
+
+    expect(realisticStub.backend).toBe('onnx');
+    expect(realisticStub.implQuality).toBe('stub_or_mock');
+
+    expect(weakGuard.backend).toBe('onnx');
+    expect(weakGuard.authStrength).toBe('noop_or_weak');
+    expect(weakGuard.crudIntent).toBe('update');
   });
 });

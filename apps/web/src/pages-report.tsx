@@ -91,7 +91,10 @@ export function ReportPage() {
   const attempt = useQuery({
     queryKey: ['attempt', attemptId],
     queryFn: () => api.attempt(attemptId),
-    refetchInterval: (q) => (q.state.data?.status === 'running' ? 1000 : false),
+    refetchInterval: (q) => {
+      const data = q.state.data;
+      return data?.status === 'running' || (data?.status === 'done' && !data.report) ? 1000 : false;
+    },
   });
 
   const scorePart = attempt.data?.report ? scoreText(attempt.data.report.score) : 'Check results';
@@ -180,7 +183,7 @@ function Body({
     return { newlyFixed, regressions, scoreDelta, itemDiff };
   }, [prevAttempt.data?.report, attempt.report]);
 
-  if (attempt.status === 'running') {
+  if (attempt.status === 'running' || (attempt.status === 'done' && !attempt.report)) {
     return <ScanProgressStage backTo={`/p/${projectId}`} />;
   }
 

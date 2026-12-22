@@ -415,6 +415,22 @@
   animation: hw-latch-gleam 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes hw-bay-sweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(260%); }
+}
+.hw-bay-sweep {
+  animation: hw-bay-sweep 1.45s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+@keyframes hw-diode-chase {
+  0%, 100% { opacity: 0.25; }
+  25% { opacity: 1; }
+}
+.hw-diode-step {
+  animation: hw-diode-chase 1.05s steps(1, end) infinite;
+}
+
 /* Sonner Hardware Signal Toasts */
 [data-sonner-toaster] [data-sonner-toast] {
   background: var(--chassis-raised) !important;

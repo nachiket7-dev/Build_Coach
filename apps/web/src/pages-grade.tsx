@@ -8,7 +8,7 @@ import type { GradeResultDTO } from '@coach/shared';
 import { api } from './api';
 import { ErrorBox, EvidenceLine, Stamp, StatusChip, UploadCheckForm, useDocumentTitle } from './components';
 import { formatWhen, rangeText, scoreText } from './format';
-import { LedBankMeter, MechanicalShutter, RollingNumber, ScanProgressStage } from './hardware-ui';
+import { LedBankMeter, MatrixLedSpinner, MechanicalShutter, RollingNumber, ScanProgressStage } from './hardware-ui';
 import { remember } from './recent';
 import { SAMPLE_BLUEPRINT } from './sample';
 import { playHardwareTick } from './sound';
@@ -113,7 +113,11 @@ export function GradePage() {
               htmlFor="grade-infer-zip"
               className="hw-key inline-flex h-8 cursor-pointer items-center gap-1.5 px-3 font-mono text-xs font-medium"
             >
-              <FileArchive className="h-3.5 w-3.5 text-[var(--signal-cobalt)]" />
+              {inferZip.isPending ? (
+                <MatrixLedSpinner size="sm" tone="cobalt" decorative />
+              ) : (
+                <FileArchive className="h-3.5 w-3.5 text-[var(--signal-cobalt)]" />
+              )}
               <span>{inferZip.isPending ? 'Inferring ZIP…' : 'Infer spec from ZIP'}</span>
             </label>
             <input
@@ -204,8 +208,9 @@ export function GradePage() {
                   onClick={() => promote.mutate()}
                   className="hw-key-primary inline-flex h-8 items-center gap-1.5 px-3 font-mono text-xs font-semibold"
                 >
+                  {promote.isPending && <MatrixLedSpinner size="sm" tone="orange" decorative />}
                   <span>{promote.isPending ? 'Creating…' : 'Promote to Coached Project'}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  {!promote.isPending && <ArrowRight className="h-3.5 w-3.5" />}
                 </button>
               </div>
             </div>

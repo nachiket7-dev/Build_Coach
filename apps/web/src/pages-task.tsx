@@ -13,7 +13,9 @@ import type { Profile, ProjectDTO, TaskDTO, TaskDetailDTO, TriageResultDTO } fro
 import { api } from './api';
 import { CodeViewer } from './code-viewer';
 import { Breadcrumb, CopyBlock, ErrorBox, EvidenceLine, Region, Skeleton, Stamp, StatusChip, useDocumentTitle } from './components';
-import { HardwareTabs, MechanicalDecode, MechanicalShutter, OpticalLed, SegmentedGroove, SmoothCollapse } from './hardware-ui';
+import {
+  HardwareTabs, MatrixLedSpinner, MechanicalDecode, MechanicalShutter, OpticalLed, SegmentedGroove, SmoothCollapse,
+} from './hardware-ui';
 import { playHardwareTick } from './sound';
 import { openVerifyTray } from './verify-tray';
 
@@ -301,7 +303,11 @@ function TaskWorkbenchInner({
                       disabled={triage.isPending || pastedReply.trim() === ''}
                       className="hw-key inline-flex h-8 items-center gap-1.5 px-3 font-mono text-xs font-semibold"
                     >
-                      <Sparkles className="h-3.5 w-3.5 text-[var(--signal-orange)]" />
+                      {triage.isPending ? (
+                        <MatrixLedSpinner size="sm" tone="orange" decorative />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5 text-[var(--signal-orange)]" />
+                      )}
                       <span>{triage.isPending ? 'Analyzing reply…' : 'Get tailored next prompt'}</span>
                     </button>
                     {pastedReply && (
@@ -375,9 +381,10 @@ function TaskWorkbenchInner({
               type="button"
               disabled={split.isPending}
               onClick={() => split.mutate()}
-              className="hw-key-primary px-3 py-1 font-mono text-[11px] font-semibold"
+              className="hw-key-primary inline-flex items-center gap-1.5 px-3 py-1 font-mono text-[11px] font-semibold"
             >
-              {split.isPending ? 'Splitting…' : 'Confirm split'}
+              {split.isPending && <MatrixLedSpinner size="sm" tone="orange" decorative />}
+              <span>{split.isPending ? 'Splitting…' : 'Confirm split'}</span>
             </button>
             <button
               type="button"

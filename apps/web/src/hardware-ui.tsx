@@ -965,6 +965,92 @@ export function ScoreSparkline({
   );
 }
 
+const MATRIX_FRAMES: readonly number[][] = [
+  [0, 3, 6, 2, 5, 8], // AST braces { }
+  [3, 4, 5, 1, 7],    // Signal wave cross
+  [0, 2, 4, 6, 8],    // Diagnostic X lock
+  [1, 3, 4, 5, 7],    // Calibration diamond
+];
+
+const MATRIX_LISTENERS = new Set<() => void>();
+let matrixFrame = 0;
+let matrixTimer: number | null = null;
+
+function subscribeMatrixTick(cb: () => void): () => void {
+  MATRIX_LISTENERS.add(cb);
+  if (typeof window !== 'undefined' && matrixTimer === null) {
+    matrixTimer = window.setInterval(() => {
+      matrixFrame = (matrixFrame + 1) % MATRIX_FRAMES.length;
+      for (const listener of MATRIX_LISTENERS) listener();
+    }, 170);
+  }
+  return () => {
+    MATRIX_LISTENERS.delete(cb);
+    if (MATRIX_LISTENERS.size === 0 && matrixTimer !== null && typeof window !== 'undefined') {
+      window.clearInterval(matrixTimer);
+      matrixTimer = null;
+    }
+  };
+}
+
+const MATRIX_TONE_BG: Record<'orange' | 'mint' | 'cobalt', string> = {
+  orange: 'bg-[var(--signal-orange)]',
+  mint: 'bg-[var(--signal-mint)]',
+  cobalt: 'bg-[var(--signal-cobalt)]',
+};
+
+/**
+ * 3x3 recessed OLED diode matrix loader — Build Coach's signature hardware
+ * loading motif across inline buttons, route bays, and calibration screens.
+ */
+export function MatrixLedSpinner({
+  size = 'sm',
+  tone = 'orange',
+  label = 'Loading',
+  decorative = false,
+  className = '',
+}: {
+  size?: 'sm' | 'md' | 'lg' | undefined;
+  tone?: 'orange' | 'mint' | 'cobalt' | undefined;
+  label?: string | undefined;
+  decorative?: boolean | undefined;
+  className?: string | undefined;
+}) {
+  const reducedMotion = useReducedMotion();
+  const [frame, setFrame] = useState(0);
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    setFrame(matrixFrame);
+    return subscribeMatrixTick(() => setFrame(matrixFrame));
+  }, [reducedMotion]);
+
+  const activeCells = new Set(MATRIX_FRAMES[reducedMotion ? 3 : frame]!);
+  const housing =
+    size === 'lg'
+      ? 'h-8 w-8 p-1 gap-[2px] rounded-[3px]'
+      : size === 'md'
+        ? 'h-6 w-6 p-[3px] gap-[1.5px] rounded-[2px]'
+        : 'h-4 w-4 p-[2px] gap-[1px] rounded-[2px]';
+  const litClass = MATRIX_TONE_BG[tone];
+
+  return (
+    <span
+      {...(decorative ? { 'aria-hidden': true as const } : { role: 'status' as const, 'aria-label': label })}
+      className={`inline-grid shrink-0 grid-cols-3 border border-[var(--lcd-border)] bg-[var(--lcd)] shadow-[inset_0_1px_0_oklch(100%_0_0_/_0.06)] ${housing} ${className}`}
+    >
+      {Array.from({ length: 9 }, (_, i) => (
+        <span
+          key={i}
+          className={`block h-full w-full rounded-[0.5px] transition-opacity duration-75 ${
+            activeCells.has(i) ? `${litClass} opacity-100` : 'bg-[var(--lcd-muted)] opacity-25'
+          }`}
+        />
+      ))}
+    </span>
+  );
+}
+
 const SCAN_STAGES = [
   { code: '01', label: 'Unpack archive & strip secret files' },
   { code: '02', label: 'Parse schemas, mounts & AST routes' },

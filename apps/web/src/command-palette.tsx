@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from './api';
 import { remember, useRecentProjects } from './recent';
+import { MatrixLedSpinner } from './hardware-ui';
 import { playHardwareTick, useSoundEnabled } from './sound';
 import { useTheme } from './theme';
 import { openVerifyTray } from './verify-tray';
@@ -180,7 +181,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   className="mt-1 flex cursor-pointer items-center justify-between rounded-[4px] border border-transparent px-2.5 py-2 text-xs text-[var(--ink)] aria-selected:border-[var(--signal-orange)] aria-selected:bg-[var(--signal-orange-soft)]"
                 >
                   <span className="flex items-center gap-2.5 font-medium">
-                    <Play className="h-3.5 w-3.5 text-[var(--signal-amber)]" />
+                    {demoRun.isPending ? (
+                      <MatrixLedSpinner size="sm" tone="orange" decorative />
+                    ) : (
+                      <Play className="h-3.5 w-3.5 text-[var(--signal-amber)]" />
+                    )}
                     {demoRun.isPending ? 'Loading cartridge…' : 'Load shop-partial.zip (82% gaps)'}
                   </span>
                   <span className="rounded-[3px] border border-[var(--signal-amber)] bg-[var(--signal-amber-soft)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ink)]">CARTRIDGE</span>
@@ -191,7 +196,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   className="mt-1 flex cursor-pointer items-center justify-between rounded-[4px] border border-transparent px-2.5 py-2 text-xs text-[var(--ink)] aria-selected:border-[var(--signal-orange)] aria-selected:bg-[var(--signal-orange-soft)]"
                 >
                   <span className="flex items-center gap-2.5 font-medium">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--signal-mint)]" />
+                    {demoRun.isPending ? (
+                      <MatrixLedSpinner size="sm" tone="mint" decorative />
+                    ) : (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--signal-mint)]" />
+                    )}
                     {demoRun.isPending ? 'Loading cartridge…' : 'Load shop-complete.zip (100% pass)'}
                   </span>
                   <span className="rounded-[3px] border border-[var(--signal-mint)] bg-[var(--signal-mint-soft)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ink)]">CARTRIDGE</span>

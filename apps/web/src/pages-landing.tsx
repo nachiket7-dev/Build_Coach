@@ -10,7 +10,7 @@ import { api } from './api';
 import { CodeViewer } from './code-viewer';
 import { ErrorBox, useDocumentTitle } from './components';
 import {
-  ConfidenceVuMeter, MachinedPlate, MechanicalDecode, MechanicalShutter, OpticalLed, RollingNumber,
+  ConfidenceVuMeter, MachinedPlate, MatrixLedSpinner, MechanicalDecode, MechanicalShutter, OpticalLed, RollingNumber,
   SignalOscilloscope,
 } from './hardware-ui';
 import { remember } from './recent';
@@ -126,7 +126,11 @@ export function LandingPage() {
               disabled={demoRun.isPending}
               className="hw-key inline-flex h-10 items-center gap-2 px-4 text-sm font-semibold"
             >
-              <Play className="h-4 w-4 text-[var(--signal-orange)]" />
+              {demoRun.isPending ? (
+                <MatrixLedSpinner size="sm" tone="orange" decorative />
+              ) : (
+                <Play className="h-4 w-4 text-[var(--signal-orange)]" />
+              )}
               <span>{demoRun.isPending ? 'Loading cartridge…' : 'Run Live Demo Audit'}</span>
             </button>
             <Link
@@ -258,7 +262,7 @@ export function LandingPage() {
                   <div className="grid gap-2 sm:grid-cols-[1fr_auto] sm:items-center">
                     <div className="flex flex-wrap gap-1.5 font-mono text-[11px]">
                       {[
-                        { label: '<DbWrite>', cls: 'border-[var(--signal-mint)] bg-[var(--signal-mint-soft)] text-[var(--ink)]' },
+                        { label: '<DbCreate>', cls: 'border-[var(--signal-mint)] bg-[var(--signal-mint-soft)] text-[var(--ink)]' },
                         { label: 'no_auth', cls: 'border-[var(--signal-crimson)] bg-[var(--signal-crimson-soft)] text-[var(--ink)]' },
                         { label: 'intent: create', cls: 'border-[var(--seam-strong)] bg-[var(--chassis)] text-[var(--ink-2)]' },
                       ].map((tok, i) => (
@@ -402,7 +406,11 @@ export function LandingPage() {
               disabled={demoRun.isPending}
               className="hw-key relative z-20 inline-flex h-9 items-center justify-center gap-2 px-3 font-mono text-xs font-semibold"
             >
-              <Play className="h-3.5 w-3.5 text-[var(--signal-orange)]" />
+              {demoRun.isPending ? (
+                <MatrixLedSpinner size="sm" tone="orange" decorative />
+              ) : (
+                <Play className="h-3.5 w-3.5 text-[var(--signal-orange)]" />
+              )}
               <span>{demoRun.isPending ? 'Loading cartridge…' : 'Inspect Partial Audit Live'}</span>
             </button>
           </MachinedPlate>
@@ -429,7 +437,11 @@ export function LandingPage() {
               disabled={demoRun.isPending}
               className="hw-key relative z-20 inline-flex h-9 items-center justify-center gap-2 px-3 font-mono text-xs font-semibold"
             >
-              <CheckCircle2 className="h-3.5 w-3.5 text-[var(--signal-mint)]" />
+              {demoRun.isPending ? (
+                <MatrixLedSpinner size="sm" tone="mint" decorative />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5 text-[var(--signal-mint)]" />
+              )}
               <span>{demoRun.isPending ? 'Loading cartridge…' : 'Inspect 100% Audit Live'}</span>
             </button>
           </MachinedPlate>

@@ -13,7 +13,7 @@ import { ApiFailure, api } from './api';
 import { CommandPalette } from './command-palette';
 import { packFolderAsZip } from './folder-zip';
 import { STATUS_LABEL, scoreText } from './format';
-import { MechanicalShutter, OpticalLed, RollingNumber, SegmentedGroove, useCopyFeedback, type HardwareTone } from './hardware-ui';
+import { MatrixLedSpinner, MechanicalShutter, OpticalLed, RollingNumber, SegmentedGroove, useCopyFeedback, type HardwareTone } from './hardware-ui';
 import { playHardwareTick, useSoundEnabled } from './sound';
 import { useTheme } from './theme';
 import { VerifyTray, openVerifyTray } from './verify-tray';
@@ -26,7 +26,7 @@ export function useDocumentTitle(title: string) {
 
 function BrandMark() {
   return (
-    <span className="hw-key pointer-events-none inline-flex h-6 w-6 items-center justify-center">
+    <span data-coach-brand="mark" className="hw-key pointer-events-none inline-flex h-6 w-6 items-center justify-center">
       <OpticalLed tone="orange" size="sm" />
     </span>
   );
@@ -420,7 +420,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="flex items-center gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[var(--ink)] whitespace-nowrap" aria-label="Build Coach, home">
               <BrandMark />
-              <span style={{ fontFamily: 'var(--font-display)' }}>Build Coach</span>
+              <span data-coach-brand="wordmark" style={{ fontFamily: 'var(--font-display)' }}>Build Coach</span>
             </Link>
             <span className="hidden md:inline font-mono text-[11px] text-[var(--ink-muted)]">
               / SYS.VERIFIER
@@ -528,11 +528,71 @@ export function ErrorBox({ error, onRetry }: { error: Error; onRetry?: () => voi
   );
 }
 
+export function InstrumentRouteLoader({
+  label = 'CALIBRATING INSTRUMENT MODULE…',
+  channels = ['AST', 'ONNX 10.8M', 'BANDIT', 'READY'],
+}: {
+  label?: string | undefined;
+  channels?: readonly string[] | undefined;
+}) {
+  return (
+    <div
+      className="hw-panel mx-auto my-6 max-w-xl p-6 space-y-4"
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <MatrixLedSpinner size="md" tone="orange" decorative />
+          <div className="min-w-0">
+            <div className="font-mono text-[10px] font-semibold text-[var(--ink-muted)]">SYS.VERIFIER // BUS SYNC</div>
+            <div className="truncate font-mono text-xs font-semibold text-[var(--ink)]">{label}</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {channels.map((ch, idx) => (
+            <span
+              key={ch}
+              style={{ animationDelay: `${idx * 0.22}s` }}
+              className="hw-diode-step inline-flex items-center gap-1 rounded-[2px] border border-[var(--seam)] bg-[var(--chassis)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--ink-2)]"
+            >
+              <OpticalLed tone={idx === channels.length - 1 ? 'mint' : 'orange'} size="xs" />
+              <span className="hidden sm:inline">{ch}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="hw-lcd hw-lcd-grid relative h-3 overflow-hidden px-1">
+        <div
+          aria-hidden="true"
+          className="hw-bay-sweep absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-[var(--signal-orange)]/45 to-transparent"
+        />
+      </div>
+
+      <Skeleton rows={3} />
+    </div>
+  );
+}
+
 export function Skeleton({ rows = 4 }: { rows?: number }) {
   return (
-    <div className="space-y-2.5 animate-pulse" aria-hidden="true">
+    <div className="space-y-2.5" aria-hidden="true">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="hw-bay h-11" />
+        <div
+          key={i}
+          className="hw-bay relative flex h-11 items-center justify-between overflow-hidden px-3.5"
+        >
+          <span className="font-mono text-[10px] font-semibold text-[var(--ink-muted)]/60">
+            CH-{String(i + 1).padStart(2, '0')}
+          </span>
+          <span className="h-1.5 w-24 rounded-[1px] bg-[var(--seam-strong)]/45" />
+          <span
+            style={{ animationDelay: `${i * 0.14}s` }}
+            className="hw-bay-sweep pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-[var(--chassis-specular)] to-transparent"
+          />
+        </div>
       ))}
     </div>
   );
@@ -1004,9 +1064,10 @@ export function UploadCheckForm({
         type="submit"
         disabled={!canSubmit}
         aria-busy={isPending || packing}
-        className="hw-key-primary inline-flex h-10 w-full items-center justify-center px-4 text-sm font-semibold"
+        className="hw-key-primary inline-flex h-10 w-full items-center justify-center gap-2 px-4 text-sm font-semibold"
       >
-        {packing ? 'Preparing folder…' : isPending ? 'Checking snapshot…' : buttonLabel}
+        {(packing || isPending) && <MatrixLedSpinner size="sm" tone="cobalt" decorative />}
+        <span>{packing ? 'Preparing folder…' : isPending ? 'Checking snapshot…' : buttonLabel}</span>
       </button>
     </form>
   );

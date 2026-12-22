@@ -11,7 +11,7 @@ import type { BlueprintImportResponseDTO, Profile, ProjectDTO, SourceBuildxRef }
 import { api } from './api';
 import { ErrorBox, ProfileKeys, useDocumentTitle } from './components';
 import { formatWhen, scoreText } from './format';
-import { MachinedPlate, MechanicalShutter, OpticalLed, RollingNumber, SmoothCollapse } from './hardware-ui';
+import { MachinedPlate, MatrixLedSpinner, MechanicalShutter, OpticalLed, RollingNumber, SmoothCollapse } from './hardware-ui';
 import { forget, remember, useRecentProjects, type RecentProject } from './recent';
 import { SAMPLE_BLUEPRINT } from './sample';
 import { playHardwareTick } from './sound';
@@ -681,7 +681,11 @@ export function NewProjectPage() {
                         htmlFor="blueprint-file"
                         className="hw-key inline-flex h-8 cursor-pointer items-center gap-1.5 px-2.5 font-mono text-xs font-medium"
                       >
-                        <Upload className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                        {importSpecMut.isPending ? (
+                          <MatrixLedSpinner size="sm" tone="cobalt" decorative />
+                        ) : (
+                          <Upload className="h-3.5 w-3.5 text-[var(--ink-muted)]" />
+                        )}
                         <span>{importSpecMut.isPending ? 'Importing spec…' : 'Choose Spec (.json / .sql / .prisma)'}</span>
                       </label>
                       <input
@@ -699,7 +703,11 @@ export function NewProjectPage() {
                         htmlFor="infer-zip-file"
                         className="hw-key inline-flex h-8 cursor-pointer items-center gap-1.5 px-2.5 font-mono text-xs font-medium"
                       >
-                        <FileArchive className="h-3.5 w-3.5 text-[var(--signal-cobalt)]" />
+                        {inferZipMut.isPending ? (
+                          <MatrixLedSpinner size="sm" tone="cobalt" decorative />
+                        ) : (
+                          <FileArchive className="h-3.5 w-3.5 text-[var(--signal-cobalt)]" />
+                        )}
                         <span>{inferZipMut.isPending ? 'Inferring ZIP…' : 'Infer from Code ZIP'}</span>
                       </label>
                       <input
@@ -733,8 +741,8 @@ export function NewProjectPage() {
                   {importError && <ErrorBox error={importError} />}
 
                   {buildxAutoLoading && (
-                    <div className="flex items-center gap-2 rounded-[4px] border border-[var(--signal-cobalt)] bg-[var(--signal-cobalt-soft)] px-3 py-2 font-mono text-xs text-[var(--ink)]">
-                      <OpticalLed tone="cobalt" size="xs" pulse />
+                    <div className="flex items-center gap-2.5 rounded-[4px] border border-[var(--signal-cobalt)] bg-[var(--signal-cobalt-soft)] px-3 py-2 font-mono text-xs text-[var(--ink)]">
+                      <MatrixLedSpinner size="sm" tone="cobalt" decorative />
                       <span>FETCHING BLUEPRINT FROM BUILDX…</span>
                     </div>
                   )}
@@ -765,6 +773,7 @@ export function NewProjectPage() {
                           disabled={buildxInput.trim() === '' || importBuildxMut.isPending}
                           className="hw-key inline-flex h-8 items-center gap-1.5 px-3 font-mono text-xs font-semibold"
                         >
+                          {importBuildxMut.isPending && <MatrixLedSpinner size="sm" tone="cobalt" decorative />}
                           <span>{importBuildxMut.isPending ? 'Fetching…' : 'Fetch'}</span>
                         </button>
                       </div>
@@ -921,7 +930,11 @@ export function NewProjectPage() {
                       onClick={() => generateBp.mutate()}
                       className="hw-key-primary inline-flex h-9 items-center gap-1.5 px-4 font-mono text-xs font-semibold"
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
+                      {generateBp.isPending ? (
+                        <MatrixLedSpinner size="sm" tone="orange" decorative />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
                       <span>{generateBp.isPending ? 'Compiling Blueprint…' : 'Compile Blueprint'}</span>
                     </button>
                     <span className="font-mono text-[11px] text-[var(--ink-muted)]">
@@ -1303,8 +1316,9 @@ export function NewProjectPage() {
               aria-busy={create.isPending}
               className="hw-key-primary inline-flex h-10 w-full items-center justify-center gap-2 px-4 text-sm font-semibold"
             >
+              {create.isPending && <MatrixLedSpinner size="sm" tone="orange" decorative />}
               <span>{create.isPending ? 'Creating workspace…' : 'Create project'}</span>
-              <ArrowRight className="h-4 w-4" />
+              {!create.isPending && <ArrowRight className="h-4 w-4" />}
             </button>
           </form>
         </section>

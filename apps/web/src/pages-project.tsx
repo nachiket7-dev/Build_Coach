@@ -11,10 +11,12 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner';
 import { api } from './api';
 import { CodeViewer } from './code-viewer';
-import { Breadcrumb, ErrorBox, ProfileKeys, Region, Skeleton, StatusChip, useDocumentTitle } from './components';
+import {
+  Breadcrumb, ErrorBox, InstrumentRouteLoader, ProfileKeys, Region, Skeleton, StatusChip, useDocumentTitle,
+} from './components';
 import { formatWhen, rangeText, scoreText } from './format';
 import {
-  HardwareTabs, LedBankMeter, MachinedPlate, MechanicalDecode, MechanicalShutter, OpticalLed,
+  HardwareTabs, LedBankMeter, MachinedPlate, MatrixLedSpinner, MechanicalDecode, MechanicalShutter, OpticalLed,
   RollingNumber, ScoreSparkline, SegmentedGroove, useCopyFeedback, type HardwareTone,
 } from './hardware-ui';
 import { forget, remember } from './recent';
@@ -739,7 +741,16 @@ jobs:
                     </div>
 
                     {viewMode === 'dag' ? (
-                      <Suspense fallback={<Skeleton rows={6} />}>
+                      <Suspense
+                        fallback={
+                          <div className="flex min-h-[340px] items-center justify-center">
+                            <InstrumentRouteLoader
+                              label="MOUNTING CIRCUIT TOPOLOGY…"
+                              channels={['NODES', 'EDGES', 'WIRES']}
+                            />
+                          </div>
+                        }
+                      >
                         <DagView projectId={projectId} tasks={list} />
                       </Suspense>
                     ) : filtered.length === 0 ? (
@@ -994,7 +1005,11 @@ jobs:
                   disabled={downloadBlueprint.isPending}
                   className="hw-key inline-flex h-8 items-center gap-1.5 px-3 font-mono text-xs font-medium"
                 >
-                  <FileCode2 className="h-3.5 w-3.5" />
+                  {downloadBlueprint.isPending ? (
+                    <MatrixLedSpinner size="sm" tone="orange" decorative />
+                  ) : (
+                    <FileCode2 className="h-3.5 w-3.5" />
+                  )}
                   <span>{downloadBlueprint.isPending ? 'Downloading…' : 'Download blueprint JSON'}</span>
                 </button>
                 <button
@@ -1003,7 +1018,11 @@ jobs:
                   disabled={exportReport.isPending}
                   className="hw-key inline-flex h-8 items-center gap-1.5 px-3 font-mono text-xs font-medium"
                 >
-                  <Download className="h-3.5 w-3.5" />
+                  {exportReport.isPending ? (
+                    <MatrixLedSpinner size="sm" tone="orange" decorative />
+                  ) : (
+                    <Download className="h-3.5 w-3.5" />
+                  )}
                   <span>{exportReport.isPending ? 'Exporting…' : 'Export report (JSON)'}</span>
                 </button>
               </div>
@@ -1094,7 +1113,11 @@ jobs:
                     disabled={downloadSmoke.isPending}
                     className="hw-key inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-xs font-semibold"
                   >
-                    <Download className="h-3.5 w-3.5" />
+                    {downloadSmoke.isPending ? (
+                      <MatrixLedSpinner size="sm" tone="orange" decorative />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
                     <span>{downloadSmoke.isPending ? 'GENERATING…' : 'Download smoke tests'}</span>
                   </button>
                 </div>
